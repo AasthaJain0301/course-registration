@@ -1,0 +1,166 @@
+{
+  "info": {
+    "_postman_id": "b705907d-6936-42ed-a22b-f693fdd12354",
+    "name": "Course Registration Waitlist",
+    "description": "Requests for the default demo offering and the optional prerequisite-demo Spring profile. Restart the application before rerunning a folder because state is in memory.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Default demo (no prerequisites)",
+      "description": "Run this folder with the default Spring profile. Run in order from the top to demonstrate capacity, duplicate rejection, waitlisting, dropping, and FIFO promotion.",
+      "item": [
+        {
+          "name": "View demo offering",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/courses/{{courseId}}"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Returns offering status', function () { pm.response.to.have.status(200); });",
+              "pm.test('Demo offering has no prerequisites', function () { pm.expect(pm.response.json().prerequisites).to.eql([]); });"
+            ] }
+          }]
+        },
+        {
+          "name": "Enroll first learner",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"learnerId\": \"{{learnerOne}}\",\n  \"completedPrerequisites\": []\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/courses/{{courseId}}/enroll"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('First learner is enrolled', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('ENROLLED'); });"
+            ] }
+          }]
+        },
+        {
+          "name": "Reject duplicate enrollment",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"learnerId\": \"{{learnerOne}}\",\n  \"completedPrerequisites\": []\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/courses/{{courseId}}/enroll"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Duplicate enrollment returns 409', function () { pm.response.to.have.status(409); });"
+            ] }
+          }]
+        },
+        {
+          "name": "Enroll second learner",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"learnerId\": \"{{learnerTwo}}\",\n  \"completedPrerequisites\": []\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/courses/{{courseId}}/enroll"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Second learner is enrolled', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('ENROLLED'); });"
+            ] }
+          }]
+        },
+        {
+          "name": "Waitlist third learner",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"learnerId\": \"{{learnerThree}}\",\n  \"completedPrerequisites\": []\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/courses/{{courseId}}/enroll"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Third learner is waitlisted', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('WAITLISTED'); });"
+            ] }
+          }]
+        },
+        {
+          "name": "Drop first learner",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{baseUrl}}/api/courses/{{courseId}}/enrollments/{{learnerOne}}"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Drop returns 204', function () { pm.response.to.have.status(204); });"
+            ] }
+          }]
+        },
+        {
+          "name": "Verify FIFO promotion",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Accept", "value": "application/json" }],
+            "url": "{{baseUrl}}/api/courses/{{courseId}}"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Promotion status returns 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Waitlisted learner is promoted after the earlier enrollee remains', function () { var offering = pm.response.json(); pm.expect(offering.enrolledLearners).to.eql([pm.collectionVariables.get('learnerTwo'), pm.collectionVariables.get('learnerThree')]); pm.expect(offering.waitlistedLearners).to.eql([]); });"
+            ] }
+          }]
+        }
+      ]
+    },
+    {
+      "name": "Prerequisite demo (prerequisite-demo profile)",
+      "description": "Start the app with the prerequisite-demo profile before running this folder.",
+      "item": [
+        {
+          "name": "Reject learner missing prerequisite",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"learnerId\": \"{{profileLearnerMissing}}\",\n  \"completedPrerequisites\": []\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/courses/{{courseId}}/enroll"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Missing prerequisite returns 422', function () { pm.response.to.have.status(422); });"
+            ] }
+          }]
+        },
+        {
+          "name": "Enroll learner who completed prerequisite",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"learnerId\": \"{{profileLearnerReady}}\",\n  \"completedPrerequisites\": [\"{{requiredPrerequisite}}\"]\n}", "options": { "raw": { "language": "json" } } },
+            "url": "{{baseUrl}}/api/courses/{{courseId}}/enroll"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Completed prerequisite allows enrollment', function () { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('ENROLLED'); });"
+            ] }
+          }]
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "courseId", "value": "DEMO-COURSE" },
+    { "key": "learnerOne", "value": "postman-demo-learner-1" },
+    { "key": "learnerTwo", "value": "postman-demo-learner-2" },
+    { "key": "learnerThree", "value": "postman-demo-learner-3" },
+    { "key": "requiredPrerequisite", "value": "PREREQUISITE-1" },
+    { "key": "profileLearnerMissing", "value": "postman-profile-missing" },
+    { "key": "profileLearnerReady", "value": "postman-profile-ready" }
+  ]
+}

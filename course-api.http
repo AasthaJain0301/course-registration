@@ -1,0 +1,65 @@
+@baseUrl = http://localhost:8080
+@courseId = DEMO-COURSE
+@learnerOne = http-demo-learner-1
+@learnerTwo = http-demo-learner-2
+@learnerThree = http-demo-learner-3
+@prerequisite = PREREQUISITE-1
+@learnerMissingPrerequisite = http-prerequisite-missing
+@learnerCompletedPrerequisite = http-prerequisite-complete
+
+### View the demo offering
+GET {{baseUrl}}/api/courses/{{courseId}}
+Accept: application/json
+
+### Enroll the first learner
+POST {{baseUrl}}/api/courses/{{courseId}}/enroll
+Content-Type: application/json
+
+{
+  "learnerId": "{{learnerOne}}",
+  "completedPrerequisites": []
+}
+
+### Enroll the second learner
+POST {{baseUrl}}/api/courses/{{courseId}}/enroll
+Content-Type: application/json
+
+{
+  "learnerId": "{{learnerTwo}}",
+  "completedPrerequisites": []
+}
+
+### Waitlist the third learner
+POST {{baseUrl}}/api/courses/{{courseId}}/enroll
+Content-Type: application/json
+
+{
+  "learnerId": "{{learnerThree}}",
+  "completedPrerequisites": []
+}
+
+### Drop the first learner
+DELETE {{baseUrl}}/api/courses/{{courseId}}/enrollments/{{learnerOne}}
+
+### Verify the third learner was promoted
+GET {{baseUrl}}/api/courses/{{courseId}}
+Accept: application/json
+
+### Prerequisite demo: activate the prerequisite-demo Spring profile first
+### Expected response: 422 Unprocessable Entity
+POST {{baseUrl}}/api/courses/{{courseId}}/enroll
+Content-Type: application/json
+
+{
+  "learnerId": "{{learnerMissingPrerequisite}}",
+  "completedPrerequisites": []
+}
+
+### Prerequisite demo: enrollment succeeds after completing the prerequisite
+POST {{baseUrl}}/api/courses/{{courseId}}/enroll
+Content-Type: application/json
+
+{
+  "learnerId": "{{learnerCompletedPrerequisite}}",
+  "completedPrerequisites": ["{{prerequisite}}"]
+}
